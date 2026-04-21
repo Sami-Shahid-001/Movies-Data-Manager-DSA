@@ -1,0 +1,786 @@
+﻿#include "24I-2513_24I-2520_STLs.hpp"
+#include <iostream>
+#include <string>
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <conio.h>
+using namespace std;
+class Movie {
+public:
+	string color;
+	string director_name;
+	int num_critic_for_reviews = 0;
+	int duration = 0;
+	int director_facebook_likes = 0;
+	int actor_3_facebook_likes = 0;
+	string actor_2_name;
+	int actor_1_facebook_likes = 0;
+	long long gross = 0;
+	Vector<string> genres;
+	string actor_1_name;
+	string movie_title;
+	int num_voted_users = 0;
+	int cast_total_facebook_likes = 0;
+	string actor_3_name;
+	int facenumber_in_poster = 0;
+	string plot_keywords;
+	string movie_imdb_link;
+	int num_user_for_reviews = 0;
+	string language;
+	string country;
+	string content_rating;
+	long long budget = 0;
+	int title_year = 0;
+	int actor_2_facebook_likes = 0;
+	double imdb_score = 0.0;
+	double aspect_ratio = 0.0;
+	int movie_facebook_likes = 0;
+	bool operator<(const Movie& other) const {
+		return movie_title < other.movie_title;
+	}
+	bool operator==(const Movie& other) const {
+		return movie_title == other.movie_title;
+	}
+	bool operator<=(const Movie& other) const {
+		return movie_title <= other.movie_title;
+	}
+	bool operator>(const Movie& other) const {
+		return movie_title > other.movie_title;
+	}
+	bool operator>=(const Movie& other) const {
+		return movie_title >= other.movie_title;
+	}
+	bool operator not_eq(const Movie& other) const {
+		return movie_title not_eq other.movie_title;
+	}
+};
+class ActorNode {
+public:
+	string actor_name;
+	List<Movie*> movies;
+	
+	ActorNode(const string& name = "") : actor_name(name) {}
+	
+	void add_movie(Movie* movie) {
+		if (movie) {
+			movies.push_back(movie);
+		}
+	}
+	
+	const List<Movie*>& get_movies() const {
+		return movies;
+	}
+	
+	int movie_count() const {
+		return movies.length();
+	}
+	
+	bool operator==(const ActorNode& other) const {
+		return actor_name == other.actor_name;
+	}
+	
+	bool operator!=(const ActorNode& other) const {
+		return actor_name != other.actor_name;
+	}
+};
+struct StringHash {
+	int operator()(const string& key) const {
+		int hash = 0;
+		for (char c : key) {
+			hash = hash * 67 + c;
+		}
+		return hash < 0 ? -hash : hash;
+	}
+};
+class MovieGraph {
+private:
+	unordered_map<string, List<string>, StringHash> adjacency_list;
+	unordered_map<string, Movie*, StringHash> movie_map;
+	
+public:
+	MovieGraph() : adjacency_list(256), movie_map(256) {}
+	
+	void add_movie(Movie* movie) {
+		if (not movie or movie->movie_title.empty()) return;
+		movie_map.insert(movie->movie_title, movie);
+		if (not adjacency_list.contains(movie->movie_title)) {
+			adjacency_list.insert(movie->movie_title, List<string>());
+		}
+	}
+	
+	void add_edge(const string& movie1, const string& movie2) {
+		if (movie1.empty() or movie2.empty() or movie1 == movie2) return;
+		
+		if (not adjacency_list.contains(movie1)) {
+			adjacency_list.insert(movie1, List<string>());
+		}
+		if (not adjacency_list.contains(movie2)) {
+			adjacency_list.insert(movie2, List<string>());
+		}
+		
+		bool exists = false;
+		for (const auto& neighbor : adjacency_list[movie1]) {
+			if (neighbor == movie2) {
+				exists = true;
+				break;
+			}
+		}
+		if (not exists) {
+			adjacency_list[movie1].push_back(movie2);
+			adjacency_list[movie2].push_back(movie1);
+		}
+	}
+	
+	Vector<Movie*> bfs_recommend(const string& movie_title, int max_recommendations = 10) {
+		Vector<Movie*> recommendations;
+		if (not adjacency_list.contains(movie_title)) return recommendations;
+		
+		unordered_map<string, bool, StringHash> visited(256);
+		List<string> queue;
+		
+		visited.insert(movie_title, true);
+		queue.push_back(movie_title);
+		
+		while (not queue.is_empty() and recommendations.length() < max_recommendations) {
+			string current = queue.front();
+			queue.pop_front();
+			
+			if (adjacency_list.contains(current)) {
+				for (const auto& neighbor : adjacency_list[current]) {
+					if (not visited.contains(neighbor)) {
+						visited.insert(neighbor, true);
+						queue.push_back(neighbor);
+						
+						if (neighbor != movie_title and movie_map.contains(neighbor)) {
+							recommendations.push_back(movie_map[neighbor]);
+							if (recommendations.length() >= max_recommendations) break;
+						}
+					}
+				}
+			}
+		}
+		return recommendations;
+	}
+	
+	Vector<string> find_shortest_path(const string& from, const string& to) {
+		Vector<string> path;
+		if (not adjacency_list.contains(from) or not adjacency_list.contains(to)) {
+			return path;
+		}
+		if (from == to) {
+			path.push_back(from);
+			return path;
+		}
+		
+		unordered_map<string, bool, StringHash> visited(256);
+		unordered_map<string, string, StringHash> parent(256);
+		List<string> queue;
+		
+		visited.insert(from, true);
+		parent.insert(from, "");
+		queue.push_back(from);
+		
+		bool found = false;
+		while (not queue.is_empty() and not found) {
+			string current = queue.front();
+			queue.pop_front();
+			
+			if (adjacency_list.contains(current)) {
+				for (const auto& neighbor : adjacency_list[current]) {
+					if (not visited.contains(neighbor)) {
+						visited.insert(neighbor, true);
+						parent.insert(neighbor, current);
+						queue.push_back(neighbor);
+						
+						if (neighbor == to) {
+							found = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+		
+		if (not found) return path;
+		
+		string current = to;
+		while (not current.empty()) {
+			path.push_front(current);
+			current = parent.contains(current) ? parent[current] : "";
+		}
+		
+		return path;
+	}
+	
+	int edge_count(const string& movie_title) const {
+		if (adjacency_list.contains(movie_title)) {
+			return adjacency_list.at(movie_title).length();
+		}
+		return 0;
+	}
+	
+	Movie* get_movie(const string& title) {
+		if (movie_map.contains(title)) {
+			return movie_map[title];
+		}
+		return nullptr;
+	}
+};
+Vector<Movie> readMovies(const string& filename);
+class MovieDataManager {
+private:
+	Vector<Movie> movies;
+	AVLTree<Movie> movie_tree;
+	MovieGraph graph;
+	unordered_map<string, List<Movie*>, StringHash> actor_to_movies;
+	unordered_map<string, List<Movie*>, StringHash> genre_to_movies;
+	unordered_map<string, List<Movie*>, StringHash> director_to_movies;
+	
+public:
+	MovieDataManager() : actor_to_movies(512), genre_to_movies(128), director_to_movies(256) {}
+	
+	void load_movies(const string& filename) {
+		movies = readMovies(filename);
+		cout << "Loaded " << movies.length() << " movies from dataset.\n";
+		
+		for (int i = 0; i < movies.length(); ++i) {
+			movie_tree.insert(movies[i]);
+			graph.add_movie(&movies[i]);
+			
+			if (not movies[i].director_name.empty()) {
+				if (not director_to_movies.contains(movies[i].director_name)) {
+					director_to_movies.insert(movies[i].director_name, List<Movie*>());
+				}
+				director_to_movies[movies[i].director_name].push_back(&movies[i]);
+			}
+			
+			Vector<string> actors;
+			if (not movies[i].actor_1_name.empty()) actors.push_back(movies[i].actor_1_name);
+			if (not movies[i].actor_2_name.empty()) actors.push_back(movies[i].actor_2_name);
+			if (not movies[i].actor_3_name.empty()) actors.push_back(movies[i].actor_3_name);
+			
+			for (int a = 0; a < actors.length(); ++a) {
+				if (not actor_to_movies.contains(actors[a])) {
+					actor_to_movies.insert(actors[a], List<Movie*>());
+				}
+				actor_to_movies[actors[a]].push_back(&movies[i]);
+			}
+			
+			for (int g = 0; g < movies[i].genres.length(); ++g) {
+				const string& genre = movies[i].genres[g];
+				if (not genre_to_movies.contains(genre)) {
+					genre_to_movies.insert(genre, List<Movie*>());
+				}
+				genre_to_movies[genre].push_back(&movies[i]);
+			}
+		}
+		
+		build_graph();
+		cout << "Graph built with movie relationships.\n";
+	}
+	
+	void build_graph() {
+		cout << "Building graph connections...\n";
+		int edges_added = 0;
+		
+		int actor_count = 0;
+		for (int i = 0; i < movies.length(); ++i) {
+			Vector<string> actors;
+			if (not movies[i].actor_1_name.empty()) actors.push_back(movies[i].actor_1_name);
+			if (not movies[i].actor_2_name.empty()) actors.push_back(movies[i].actor_2_name);
+			if (not movies[i].actor_3_name.empty()) actors.push_back(movies[i].actor_3_name);
+			
+			for (int a = 0; a < actors.length(); ++a) {
+				if (actor_to_movies.contains(actors[a])) {
+					const auto& actor_movies = actor_to_movies[actors[a]];
+					int connections = 0;
+					for (const auto& other_movie : actor_movies) {
+						if (other_movie->movie_title != movies[i].movie_title and connections < 5) {
+							graph.add_edge(movies[i].movie_title, other_movie->movie_title);
+							edges_added++;
+							connections++;
+						}
+					}
+				}
+			}
+			
+			if (i % 1000 == 0) {
+				cout << "Processed " << i << " movies, " << edges_added << " edges added...\n";
+			}
+		}
+		
+		cout << "Graph built with " << edges_added << " connections.\n";
+	}
+	
+	Movie* search_by_title(const string& title) {
+		for (int i = 0; i < movies.length(); ++i) {
+			if (movies[i].movie_title == title) {
+				return &movies[i];
+			}
+		}
+		return nullptr;
+	}
+	
+	Vector<Movie*> search_by_actor(const string& actor_name) {
+		Vector<Movie*> results;
+		if (actor_to_movies.contains(actor_name)) {
+			for (auto movie : actor_to_movies[actor_name]) {
+				results.push_back(movie);
+			}
+		}
+		return results;
+	}
+	
+	Vector<Movie*> search_by_genre(const string& genre) {
+		Vector<Movie*> results;
+		if (genre_to_movies.contains(genre)) {
+			for (auto movie : genre_to_movies[genre]) {
+				results.push_back(movie);
+			}
+		}
+		return results;
+	}
+	
+	Vector<Movie*> search_by_director(const string& director) {
+		Vector<Movie*> results;
+		if (director_to_movies.contains(director)) {
+			for (auto movie : director_to_movies[director]) {
+				results.push_back(movie);
+			}
+		}
+		return results;
+	}
+	
+	Vector<Movie*> search_by_year(int year) {
+		Vector<Movie*> results;
+		for (int i = 0; i < movies.length(); ++i) {
+			if (movies[i].title_year == year) {
+				results.push_back(&movies[i]);
+			}
+		}
+		return results;
+	}
+	
+	Vector<Movie*> search_by_rating_range(double min_rating, double max_rating) {
+		Vector<Movie*> results;
+		for (int i = 0; i < movies.length(); ++i) {
+			if (movies[i].imdb_score >= min_rating and movies[i].imdb_score <= max_rating) {
+				results.push_back(&movies[i]);
+			}
+		}
+		return results;
+	}
+	
+	Vector<Movie*> recommend_movies(const string& movie_title, int count = 10) {
+		return graph.bfs_recommend(movie_title, count);
+	}
+	
+	Vector<string> find_connection_path(const string& from, const string& to) {
+		return graph.find_shortest_path(from, to);
+	}
+	
+	Vector<Movie> get_sorted_movies() {
+		return movie_tree.inorder();
+	}
+	
+	int total_movies() const {
+		return movies.length();
+	}
+};
+bool is_whitespace(char c) {
+	return c == ' ' or c == '\r' or c == '\n' or c == '\t';
+}
+void sanitize(string& s) {
+	string out;
+	for (char c : s) {
+		if (c == static_cast<char>(0xC2)) continue;
+		out += (c == static_cast<char>(0xA0) ? ' ' : c);
+	}
+	
+	int start = 0;
+	while (start < out.size() and is_whitespace(out[start])) {
+		++start;
+	}
+	
+	int end = out.size();
+	while (end > start and is_whitespace(out[end - 1])) {
+		--end;
+	}
+	
+	s = (start < end) ? out.substr(start, end - start) : string();
+}
+bool is_number(const string& s, bool allow_decimal) {
+	if (s.empty()) return false;
+	bool any = false;
+	for (char c : s) {
+		if (isspace(c)) continue;
+		if (c == '-' or c == '+') { any = true; continue; }
+		if (allow_decimal and c == '.') { any = true; continue; }
+		if (not isdigit(c)) return false;
+		any = true;
+	}
+	return any;
+}
+Vector<string> split_pipe(const string& src) {
+	Vector<string> out;
+	string token;
+	for (int i = 0; i <= src.size(); ++i) {
+		if (i == src.size() or src[i] == '|') {
+			sanitize(token);
+			if (not token.empty()) out.push_back(token);
+			token.clear();
+		} else token += src[i];
+	}
+	return out;
+}
+Vector<string> parse_csv_line(const string& line) {
+	Vector<string> fields;
+	string cur;
+	bool in_quotes = false;
+	for (int i = 0; i < line.size(); ++i) {
+		char c = line[i];
+		if (c == '"') {
+			if (in_quotes and i + 1 < line.size() and line[i + 1] == '"') {
+				cur += '"';
+				++i;
+			} else {
+				in_quotes = not in_quotes;
+			}
+		} else if (c == ',' and not in_quotes) {
+			sanitize(cur);
+			fields.push_back(cur);
+			cur.clear();
+		} else {
+			cur += c;
+		}
+	}
+	sanitize(cur);
+	fields.push_back(cur);
+	return fields;
+}
+bool looks_header(const Vector<string>& f) {
+	const char* expected[28] = {
+		"color","director_name","num_critic_for_reviews","duration","director_facebook_likes",
+		"actor_3_facebook_likes","actor_2_name","actor_1_facebook_likes","gross","genres",
+		"actor_1_name","movie_title","num_voted_users","cast_total_facebook_likes","actor_3_name",
+		"facenumber_in_poster","plot_keywords","movie_imdb_link","num_user_for_reviews","language",
+		"country","content_rating","budget","title_year","actor_2_facebook_likes","imdb_score",
+		"aspect_ratio","movie_facebook_likes"
+	};
+	if (f.length() not_eq 28) return false;
+	for (int i = 0; i < 28; ++i)
+		if (f[i] not_eq expected[i]) return false;
+	return true;
+}
+const string& get_field(const Vector<string>& f, int idx) {
+	static const string empty;
+	return (idx >= 0 and idx < f.length()) ? f[idx] : empty;
+}
+Movie to_movie(const Vector<string>& f) {
+	Movie m;
+	m.color = get_field(f, 0);
+	m.director_name = get_field(f, 1);
+	if (is_number(get_field(f, 2), false)) m.num_critic_for_reviews = stoi(get_field(f, 2));
+	if (is_number(get_field(f, 3), false)) m.duration = stoi(get_field(f, 3));
+	if (is_number(get_field(f, 4), false)) m.director_facebook_likes = stoi(get_field(f, 4));
+	if (is_number(get_field(f, 5), false)) m.actor_3_facebook_likes = stoi(get_field(f, 5));
+	m.actor_2_name = get_field(f, 6);
+	if (is_number(get_field(f, 7), false)) m.actor_1_facebook_likes = stoi(get_field(f, 7));
+	if (is_number(get_field(f, 8), false)) m.gross = stoll(get_field(f, 8));
+	m.genres = split_pipe(get_field(f, 9));
+	m.actor_1_name = get_field(f, 10);
+	m.movie_title = get_field(f, 11);
+	if (is_number(get_field(f, 12), false)) m.num_voted_users = stoi(get_field(f, 12));
+	if (is_number(get_field(f, 13), false)) m.cast_total_facebook_likes = stoi(get_field(f, 13));
+	m.actor_3_name = get_field(f, 14);
+	if (is_number(get_field(f, 15), false)) m.facenumber_in_poster = stoi(get_field(f, 15));
+	m.plot_keywords = get_field(f, 16);
+	m.movie_imdb_link = get_field(f, 17);
+	if (is_number(get_field(f, 18), false)) m.num_user_for_reviews = stoi(get_field(f, 18));
+	m.language = get_field(f, 19);
+	m.country = get_field(f, 20);
+	m.content_rating = get_field(f, 21);
+	if (is_number(get_field(f, 22), false)) m.budget = stoll(get_field(f, 22));
+	if (is_number(get_field(f, 23), false)) m.title_year = stoi(get_field(f, 23));
+	if (is_number(get_field(f, 24), false)) m.actor_2_facebook_likes = stoi(get_field(f, 24));
+	if (is_number(get_field(f, 25), true)) m.imdb_score = stod(get_field(f, 25));
+	if (is_number(get_field(f, 26), true)) m.aspect_ratio = stod(get_field(f, 26));
+	if (is_number(get_field(f, 27), false)) m.movie_facebook_likes = stoi(get_field(f, 27));
+	return m;
+}
+ostream& operator<<(ostream& os, const Movie& movie) {
+	os << "==============================================\n";
+	os << "Title: " << movie.movie_title << "\n";
+	os << "Director: " << movie.director_name << "\n";
+	os << "Year: " << movie.title_year << "\n";
+	os << "Duration: " << movie.duration << " min\n";
+	os << "IMDB Score: " << fixed << setprecision(1) << movie.imdb_score << "\n";
+	os << "Genres: ";
+	for (int i = 0; i < movie.genres.length(); ++i)
+		os << movie.genres[i] << (i + 1 < movie.genres.length() ? ", " : "");
+	os << "\nCast: " << movie.actor_1_name << ", " << movie.actor_2_name << ", " << movie.actor_3_name << "\n";
+	os << "Language: " << movie.language << "\nCountry: " << movie.country << "\nContent Rating: " << movie.content_rating << "\n";
+	os << "Budget: $" << movie.budget << "\nGross: $" << movie.gross << "\nColor: " << movie.color << "\nAspect Ratio: " << movie.aspect_ratio << "\n";
+	os << "IMDB Link: " << movie.movie_imdb_link << "\nPlot Keywords: " << movie.plot_keywords << "\n";
+	os << "Facebook Likes - Movie: " << movie.movie_facebook_likes << ", Cast: " << movie.cast_total_facebook_likes << "\n";
+	os << "==============================================\n";
+	return os;
+}
+Vector<Movie> readMovies(const string& filename) {
+	ifstream file(filename);
+	Vector<Movie> movies;
+	if (not file.is_open()) {
+		cerr << "Error: Could not open file " << filename << "\n";
+		return movies;
+	}
+	string line;
+	int lineNumber = 0;
+	while (getline(file, line)) {
+		++lineNumber;
+		if (lineNumber == 1 and line.size() >= 3 and
+			line[0] == static_cast<char>(0xEF) and
+			line[1] == static_cast<char>(0xBB) and
+			line[2] == static_cast<char>(0xBF)) {
+			line = line.substr(3);
+		}
+		auto fields = parse_csv_line(line);
+		if (looks_header(fields)) continue;
+		if (fields.length() not_eq 28)
+			cerr << "Warning: line " << lineNumber << " has " << fields.length() << " fields (expected 28)\n";
+		movies.push_back(to_movie(fields));
+	}
+	return movies;
+}
+void display_menu() {
+	cout << "\n========================================\n";
+	cout << "   MOVIES DATA MANAGER - MAIN MENU\n";
+	cout << "========================================\n";
+	cout << "1.  Search Movie by Title\n";
+	cout << "2.  Search Movies by Actor\n";
+	cout << "3.  Search Movies by Director\n";
+	cout << "4.  Search Movies by Genre\n";
+	cout << "5.  Search Movies by Year\n";
+	cout << "6.  Search Movies by Rating Range\n";
+	cout << "7.  Get Movie Recommendations\n";
+	cout << "8.  Find Connection Path Between Movies\n";
+	cout << "9.  Display All Movies (Alphabetically)\n";
+	cout << "10. Display Statistics\n";
+	cout << "0.  Exit\n";
+	cout << "========================================\n";
+	cout << "Enter your choice: ";
+}
+void display_movies(const Vector<Movie*>& movies, int max_display = 20) {
+	if (movies.is_empty()) {
+		cout << "No movies found.\n";
+		return;
+	}
+	
+	cout << "\nFound " << movies.length() << " movie(s):\n";
+	int count = 0;
+	for (int i = 0; i < movies.length() and count < max_display; ++i) {
+		if (movies[i]) {
+			cout << *movies[i];
+			count++;
+		}
+	}
+	
+	if (movies.length() > max_display) {
+		cout << "\n... and " << (movies.length() - max_display) << " more.\n";
+	}
+}
+void display_sorted_movies(const Vector<Movie>& movies, int max_display = 20) {
+	if (movies.is_empty()) {
+		cout << "No movies found.\n";
+		return;
+	}
+	
+	cout << "\nTotal: " << movies.length() << " movie(s) (showing first " << max_display << "):\n";
+	for (int i = 0; i < movies.length() and i < max_display; ++i) {
+		cout << movies[i];
+	}
+}
+void displayoptions(string message, int size, string options[], int opt) {
+	cout << message << endl;
+	for (int i = 0; i < size; i++) {
+		if (i % 4 == 0 and i != 0) cout << endl;
+		if (i == opt) { cout << "<<" << options[i] << ">>    "; }
+		else { cout << options[i] << "    "; }
+	}
+	cout << endl;
+}
+int optionmenu(string message, int size, string options[], bool helper = false) {
+	system("color 04");
+	int chosen = 0;
+	do {
+		system("cls");
+		displayoptions(message, size, options, chosen);
+		int input = _getch();
+		if (input == 0 || input == 224) {
+			input = _getch();
+			if (input == 77) { chosen = (chosen + 1) % size; }
+			else if (input == 75) { chosen = (chosen - 1 + size) % size; }
+			else if (helper && (input == 134 || input == 88)) { return -1; }
+		}
+		else if (input == 13) { return chosen; }
+	} while (true);
+}
+void run_menu(MovieDataManager& manager) {
+	string input;
+
+	string main_menu[] = {
+		"Search by Title",
+		"Search by Actor",
+		"Search by Director",
+		"Search by Genre",
+		"Search by Year",
+		"Search by Rating Range",
+		"Recommend Movies",
+		"Find Connection Path",
+		"Show Sorted Movies",
+		"Show Database Statistics",
+		"Exit"
+	};
+	int menu_count = sizeof(main_menu) / sizeof(main_menu[0]);
+
+	while (true) {
+		int choice = optionmenu("=== MOVIE DATA MANAGER ===", menu_count, main_menu);
+		
+		system("cls");
+
+		switch (choice) {
+			case 0: { 
+				cout << "Enter movie title: ";
+				getline(cin, input);
+				Movie* movie = manager.search_by_title(input);
+				if (movie) cout << *movie;
+				else cout << "Movie not found.\n";
+				break;
+			}
+
+			case 1: {
+				cout << "Enter actor name: ";
+				getline(cin, input);
+				auto results = manager.search_by_actor(input);
+				display_movies(results);
+				break;
+			}
+
+			case 2: {
+				cout << "Enter director name: ";
+				getline(cin, input);
+				auto results = manager.search_by_director(input);
+				display_movies(results);
+				break;
+			}
+
+			case 3: {
+				cout << "Enter genre: ";
+				getline(cin, input);
+				auto results = manager.search_by_genre(input);
+				display_movies(results);
+				break;
+			}
+
+			case 4: {
+				cout << "Enter year: ";
+				int year;
+				cin >> year;
+				cin.ignore(1000, '\n');
+				auto results = manager.search_by_year(year);
+				display_movies(results);
+				break;
+			}
+
+			case 5: {
+				double min_rating, max_rating;
+				cout << "Enter minimum rating: ";
+				cin >> min_rating;
+				cout << "Enter maximum rating: ";
+				cin >> max_rating;
+				cin.ignore(1000, '\n');
+				auto results = manager.search_by_rating_range(min_rating, max_rating);
+				display_movies(results);
+				break;
+			}
+
+			case 6: {
+				cout << "Enter movie title: ";
+				getline(cin, input);
+
+				cout << "Enter number of recommendations (default 10): ";
+				string c; getline(cin, c);
+				int count = (c.empty() || !is_number(c, false)) ? 10 : stoi(c);
+
+				auto rec = manager.recommend_movies(input, count);
+				if (rec.is_empty())
+					cout << "No recommendations.\n";
+				else
+					display_movies(rec, count);
+				break;
+			}
+
+			case 7: {
+				cout << "Enter first movie title: ";
+				string a; getline(cin, a);
+
+				cout << "Enter second movie title: ";
+				string b; getline(cin, b);
+
+				auto path = manager.find_connection_path(a, b);
+				if (path.is_empty())
+					cout << "No connection found.\n";
+				else {
+					cout << "\nConnection path (length " << path.length() << "):\n";
+					for (int i = 0; i < path.length(); ++i) {
+						cout << i + 1 << ". " << path[i] << "\n";
+						if (i < path.length() - 1) cout << "   ↓\n";
+					}
+				}
+				break;
+			}
+
+			case 8: {
+				auto sorted = manager.get_sorted_movies();
+				display_sorted_movies(sorted, 30);
+				break;
+			}
+
+			case 9: {
+				cout << "\n========================================\n";
+				cout << "         DATABASE STATISTICS\n";
+				cout << "========================================\n";
+				cout << "Total Movies: " << manager.total_movies() << "\n";
+				cout << "========================================\n";
+				break;
+			}
+
+			case 10: {
+				cout << "Thank you for using Movies Data Manager!\n";
+				return;
+			}
+		}
+
+		cout << "\nPress Enter to continue...";
+		cin.get();
+	}
+}
+
+
+int main() {
+	cout << "========================================\n";
+	cout << "   MOVIES DATA MANAGER SYSTEM\n";
+	cout << "   IMDb 5000 Movie Dataset\n";
+	cout << "========================================\n\n";
+	
+	MovieDataManager manager;
+	
+	cout << "Loading movies from dataset...\n";
+	manager.load_movies("movie_metadata.csv");
+	
+	cout << "\nInitialization complete!\n";
+	
+	run_menu(manager);
+	
+	return 0;
+}

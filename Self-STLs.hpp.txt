@@ -1,0 +1,777 @@
+#pragma once
+#include <stdexcept>
+using namespace std;
+template<typename type>
+class List {
+private:
+	struct Node {
+		type data;
+		Node* next;
+		Node* previous;
+		Node(type val = type()) : data(val), next(nullptr), previous(nullptr) {}
+	}*head, * tail;
+	int size;
+public:
+	List() : size(0), head(nullptr), tail(nullptr) {}
+	~List() { clear(); }
+	List(const List& other) : head(nullptr), tail(nullptr), size(0) {
+		for (const auto& item : other) {
+			push_back(item);
+		}
+	}
+	List& operator=(const List& other) {
+		if (this == &other) return *this;
+		clear();
+		for (const auto& item : other) {
+			push_back(item);
+		}
+		return *this;
+	}
+	void push_back(const type& value) {
+		if (not head and not tail) {
+			head = tail = new Node(value);
+			size++;
+			return;
+		}
+		Node* temp = new Node(value);
+		temp->previous = tail;
+		temp->next = nullptr;
+		tail->next = temp;
+		tail = temp;
+		size++;
+	}
+	void push_front(const type& value) {
+		if (not head and not tail) {
+			head = tail = new Node(value);
+			size++;
+			return;
+		}
+		Node* temp = new Node(value);
+		temp->next = head;
+		temp->previous = nullptr;
+		head->previous = temp;
+		head = temp;
+		size++;
+	}
+	void pop_back() {
+		if (not tail) return;
+		type toReturn = tail->data;
+		if (tail == head) {
+			delete tail;
+			head = tail = nullptr;
+			size = 0;
+			return;
+		}
+		Node* temp = tail->previous;
+		delete tail;
+		tail = temp;
+		tail->next = nullptr;
+		size--;
+	}
+	void pop_front() {
+		if (not head) return;
+		type toReturn = head->data;
+		if (tail == head) {
+			delete head;
+			head = tail = nullptr;
+			size = 0;
+			return;
+		}
+		Node* temp = head->next;
+		delete head;
+		head = temp;
+		head->previous = nullptr;
+		size--;
+	}
+	void clear() {
+		while (head not_eq nullptr) {
+			Node* temp = head;
+			head = head->next;
+			delete temp;
+		}
+		head = tail = nullptr;
+		size = 0;
+	}
+	void insert_at(int idx, const type& val) {
+		if (idx < 0 or idx > size) throw out_of_range("Specified Index Does Not Exist");
+		if (idx == 0) {
+			push_front(val);
+			return;
+		}
+		if (idx == size) {
+			push_back(val);
+			return;
+		}
+		Node* current = head;
+		for (int i = 0; i < idx; ++i) current = current->next;
+		Node* newNode = new Node(val);
+		newNode->previous = current->previous;
+		newNode->next = current;
+		newNode->previous->next = newNode;
+		current->previous = newNode;
+		size++;
+	}
+	void remove_at(int idx) {
+		if (idx < 0 or idx >= size)
+			throw out_of_range("The Specified Index Does Not Exist");
+		if (idx == 0) {
+			pop_front();
+			return;
+		}
+		if (idx == size - 1) {
+			pop_back();
+			return;
+		}
+		Node* it = head;
+		for (int i = 0; i < idx; ++i)
+			it = it->next;
+		it->next->previous = it->previous;
+		it->previous->next = it->next;
+		delete it;
+		size--;
+	}
+	type& at(int index) const {
+		if (index < 0 or index >= size) throw out_of_range("Index out of range");
+		Node* current = head;
+		for (int i = 0; i < index; ++i) current = current->next;
+		return current->data;
+	}
+	int length() const noexcept { return size; }
+	bool is_empty() const noexcept { return size == 0; }
+	int find(const type& val) const {
+		int i = 0;
+		for (const auto& it : *this) {
+			if (it == val) return i;
+			++i;
+		}
+		return -1;
+	}
+	void remove_instance(const type& val) {
+		int idx = find(val);
+		if (idx == -1) throw out_of_range("Value does not exist");
+		remove_at(idx);
+	}
+	void remove_all(const type& val) {
+		int idx = find(val);
+		if (idx == -1) throw out_of_range("Value does not exist");
+		while (idx not_eq -1) {
+			remove_at(idx);
+			idx = find(val);
+		}
+	}
+	void swap_in_list(const type& val1, const type& val2) {
+		if (val1 == val2) return;
+		Node* node1 = nullptr;
+		Node* node2 = nullptr;
+		Node* current = head;
+		while (current and not (node1 and node2)) {
+			if (current->data == val1 and not node1) node1 = current;
+			if (current->data == val2 and not node2) node2 = current;
+			current = current->next;
+		}
+		if (not node1 or not node2) return;
+		if (node1->next == node2) {
+			Node* prevNode1 = node1->previous;
+			Node* nextNode2 = node2->next;
+			if (prevNode1) prevNode1->next = node2; else head = node2;
+			if (nextNode2) nextNode2->previous = node1; else tail = node1;
+			node2->previous = prevNode1;
+			node2->next = node1;
+			node1->previous = node2;
+			node1->next = nextNode2;
+		}
+		else if (node2->next == node1) {
+			Node* prevNode2 = node2->previous;
+			Node* nextNode1 = node1->next;
+			if (prevNode2) prevNode2->next = node1; else head = node1;
+			if (nextNode1) nextNode1->previous = node2; else tail = node2;
+			node1->previous = prevNode2;
+			node1->next = node2;
+			node2->previous = node1;
+			node2->next = nextNode1;
+		}
+		else {
+			Node* prevNode1 = node1->previous;
+			Node* nextNode1 = node1->next;
+			Node* prevNode2 = node2->previous;
+			Node* nextNode2 = node2->next;
+			if (prevNode1) prevNode1->next = node2; else head = node2;
+			if (nextNode1) nextNode1->previous = node2; else tail = node2;
+			if (prevNode2) prevNode2->next = node1; else head = node1;
+			if (nextNode2) nextNode2->previous = node1; else tail = node1;
+			node1->previous = prevNode2;
+			node1->next = nextNode2;
+			node2->previous = prevNode1;
+			node2->next = nextNode1;
+		}
+	}
+	void reverse_list() {
+		Node* it = head;
+		while (it) {
+			swap(it->next, it->previous);
+			it = it->previous;
+		}
+		swap(head, tail);
+	}
+	List reversed() const {
+		if (is_empty())return *this;
+		List reversedList;
+		for (const auto& i : *this)
+			reversedList.push_front(i);
+		return reversedList;
+	}
+	class Iterator {
+		Node* current;
+	public:
+		friend Iterator List::erase(Iterator first, Iterator last);
+		using pointer = type*;
+		using reference = type&;
+		using value_type = type;
+		using iterator_category = bidirectional_iterator_tag;
+		using difference_type = ptrdiff_t;
+
+		Iterator(Node* ptr) : current(ptr) {}
+		reference operator*() const { return current->data; }
+		pointer operator->() const { return &(current->data); }
+		Iterator operator++() { if (current) current = current->next; return *this; }
+		Iterator operator--() { if (current) current = current->previous; return *this; }
+		Iterator operator++(int) { Iterator temp = *this; ++(*this); return temp; }
+		Iterator operator--(int) { Iterator temp = *this; --(*this); return temp; }
+		bool operator==(const Iterator& other) const { return current == other.current; }
+		bool operator not_eq(const Iterator& other) const { return current not_eq other.current; }
+	};
+	Iterator begin() const { return Iterator(head); }
+	Iterator end() const { return Iterator(nullptr); }
+	Iterator erase(Iterator first, Iterator last) {
+		if (first == last) return last;
+		Node* firstNode = first.current;
+		Node* lastNode = last.current;
+		if (not firstNode) return last;
+		Node* prevNode = firstNode->previous;
+		Node* nextNode = lastNode;
+		Node* current = firstNode;
+		while (current not_eq lastNode) {
+			Node* nodeToDelete = current;
+			current = current->next;
+			delete nodeToDelete;
+			size--;
+		}
+		if (prevNode) prevNode->next = nextNode;
+		else head = nextNode;
+		if (nextNode) nextNode->previous = prevNode;
+		else tail = prevNode;
+		if (head == nullptr) tail = nullptr;
+		return Iterator(nextNode);
+	}
+	Iterator erase(Iterator position) {
+		Iterator next = position;
+		++next;
+		return erase(position, next);
+	}
+	type& back() const {
+		return tail->data;
+	}
+	type& front() const {
+		return head->data;
+	}
+};
+template<typename type>
+class Vector {
+private:
+	type* data;
+	int size;
+	int capacity;
+	void resize_capacity(int new_capacity) {
+		if (new_capacity <= 0) new_capacity = 1;
+		type* new_data = new type[new_capacity];
+		for (int i = 0; i < size; ++i) {
+			new_data[i] = data[i];
+		}
+		delete[] data;
+		data = new_data;
+		capacity = new_capacity;
+	}
+public:
+	Vector() : data(nullptr), size(0), capacity(0) {
+		capacity = 4;
+		data = new type[capacity];
+	}
+	explicit Vector(int initial_capacity) : data(nullptr), size(0), capacity(initial_capacity) {
+		if (capacity <= 0) capacity = 4;
+		data = new type[capacity];
+	}
+	~Vector() {
+		delete[] data;
+	}
+	Vector(const Vector& other) : data(nullptr), size(0), capacity(0) {
+		capacity = other.capacity;
+		size = other.size;
+		data = new type[capacity];
+		for (int i = 0; i < size; ++i) {
+			data[i] = other.data[i];
+		}
+	}
+	Vector& operator=(const Vector& other) {
+		if (this == &other) return *this;
+		delete[] data;
+		capacity = other.capacity;
+		size = other.size;
+		data = new type[capacity];
+		for (int i = 0; i < size; ++i) {
+			data[i] = other.data[i];
+		}
+		return *this;
+	}
+	void push_back(const type& value) {
+		if (size >= capacity) {
+			resize_capacity(capacity * 2);
+		}
+		data[size++] = value;
+	}
+	void push_front(const type& value) {
+		if (size >= capacity) {
+			resize_capacity(capacity * 2);
+		}
+		for (int i = size; i > 0; --i) {
+			data[i] = data[i - 1];
+		}
+		data[0] = value;
+		size++;
+	}
+	void pop_back() {
+		if (size > 0) {
+			size--;
+			if (size < capacity / 4 and capacity > 4) {
+				resize_capacity(capacity / 2);
+			}
+		}
+	}
+	void pop_front() {
+		if (size > 0) {
+			for (int i = 0; i < size - 1; ++i) {
+				data[i] = data[i + 1];
+			}
+			size--;
+			if (size < capacity / 4 and capacity > 4) {
+				resize_capacity(capacity / 2);
+			}
+		}
+	}
+	void clear() {
+		size = 0;
+		capacity = 4;
+		delete[] data;
+		data = new type[capacity];
+	}
+	void insert_at(int idx, const type& val) {
+		if (idx < 0 or idx > size) throw out_of_range("Specified Index Does Not Exist");
+		if (size >= capacity) {
+			resize_capacity(capacity * 2);
+		}
+		for (int i = size; i > idx; --i) {
+			data[i] = data[i - 1];
+		}
+		data[idx] = val;
+		size++;
+	}
+	void remove_at(int idx) {
+		if (idx < 0 or idx >= size) throw out_of_range("The Specified Index Does Not Exist");
+		for (int i = idx; i < size - 1; ++i) {
+			data[i] = data[i + 1];
+		}
+		size--;
+		if (size < capacity / 4 and capacity > 4) {
+			resize_capacity(capacity / 2);
+		}
+	}
+	type& at(int index) const {
+		if (index < 0 or index >= size) throw out_of_range("Index out of range");
+		return data[index];
+	}
+	type& operator[](int index) {
+		return data[index];
+	}
+	const type& operator[](int index) const {
+		return data[index];
+	}
+	int length() const noexcept { return size; }
+	bool is_empty() const noexcept { return size == 0; }
+	int get_capacity() const noexcept { return capacity; }
+	int find(const type& val) const {
+		for (int i = 0; i < size; ++i) {
+			if (data[i] == val) return i;
+		}
+		return -1;
+	}
+	void remove_instance(const type& val) {
+		int idx = find(val);
+		if (idx == -1) throw out_of_range("Value does not exist");
+		remove_at(idx);
+	}
+	void remove_all(const type& val) {
+		int idx = find(val);
+		if (idx == -1) throw out_of_range("Value does not exist");
+		while (idx not_eq -1) {
+			remove_at(idx);
+			idx = find(val);
+		}
+	}
+	void swap_in_list(const type& val1, const type& val2) {
+		if (val1 == val2) return;
+		int idx1 = -1;
+		int idx2 = -1;
+		for (int i = 0; i < size; ++i) {
+			if (data[i] == val1 and idx1 == -1) idx1 = i;
+			if (data[i] == val2 and idx2 == -1) idx2 = i;
+		}
+		if (idx1 == -1 or idx2 == -1) return;
+		swap(data[idx1], data[idx2]);
+	}
+	void reverse_list() {
+		for (int i = 0; i < size / 2; ++i) {
+			swap(data[i], data[size - 1 - i]);
+		}
+	}
+	Vector reversed() const {
+		if (is_empty()) return *this;
+		Vector reversedVec;
+		for (int i = size - 1; i >= 0; --i) {
+			reversedVec.push_back(data[i]);
+		}
+		return reversedVec;
+	}
+	void reserve(int new_capacity) {
+		if (new_capacity > capacity) {
+			resize_capacity(new_capacity);
+		}
+	}
+	void shrink_to_fit() {
+		if (size < capacity) {
+			resize_capacity(size > 0 ? size : 1);
+		}
+	}
+	type& front() {
+		if (size == 0) throw out_of_range("Vector is empty");
+		return data[0];
+	}
+	const type& front() const {
+		if (size == 0) throw out_of_range("Vector is empty");
+		return data[0];
+	}
+	type& back() {
+		if (size == 0) throw out_of_range("Vector is empty");
+		return data[size - 1];
+	}
+	const type& back() const {
+		if (size == 0) throw out_of_range("Vector is empty");
+		return data[size - 1];
+	}
+	class Iterator {
+		type* ptr;
+	public:
+		friend class Vector;
+		using pointer = type*;
+		using reference = type&;
+		using value_type = type;
+		using iterator_category = random_access_iterator_tag;
+		using difference_type = ptrdiff_t;
+
+		Iterator(type* p) : ptr(p) {}
+
+		reference operator*() const { return *ptr; }
+		pointer operator->() const { return ptr; }
+
+		Iterator& operator++() { ++ptr; return *this; }
+		Iterator& operator--() { --ptr; return *this; }
+		Iterator operator++(int) { Iterator temp = *this; ++ptr; return temp; }
+		Iterator operator--(int) { Iterator temp = *this; --ptr; return temp; }
+
+		Iterator operator+(int n) const { return Iterator(ptr + n); }
+		Iterator operator-(int n) const { return Iterator(ptr - n); }
+		difference_type operator-(const Iterator& other) const { return ptr - other.ptr; }
+
+		Iterator& operator+=(int n) { ptr += n; return *this; }
+		Iterator& operator-=(int n) { ptr -= n; return *this; }
+
+		reference operator[](int n) const { return ptr[n]; }
+
+		bool operator==(const Iterator& other) const { return ptr == other.ptr; }
+		bool operator not_eq(const Iterator& other) const { return ptr not_eq other.ptr; }
+		bool operator<(const Iterator& other) const { return ptr < other.ptr; }
+		bool operator>(const Iterator& other) const { return ptr > other.ptr; }
+		bool operator<=(const Iterator& other) const { return ptr <= other.ptr; }
+		bool operator>=(const Iterator& other) const { return ptr >= other.ptr; }
+	};
+	Iterator begin() { return Iterator(data); }
+	Iterator end() { return Iterator(data + size); }
+	Iterator begin() const { return Iterator(data); }
+	Iterator end() const { return Iterator(data + size); }
+	Iterator erase(Iterator position) {
+		int idx = position.ptr - data;
+		if (idx < 0 or idx >= size) throw out_of_range("Iterator out of range");
+		remove_at(idx);
+		return Iterator(data + idx);
+	}
+	Iterator erase(Iterator first, Iterator last) {
+		int start_idx = first.ptr - data;
+		int end_idx = last.ptr - data;
+		if (start_idx < 0 or end_idx > size or start_idx > end_idx) {
+			throw out_of_range("Iterator range invalid");
+		}
+		int count = end_idx - start_idx;
+		for (int i = 0; i < count; ++i) {
+			remove_at(start_idx);
+		}
+		return Iterator(data + start_idx);
+	}
+};
+template<typename Key, typename Value, typename Hash>
+class unordered_map {
+private:
+	struct KeyValuePair {
+		Key key;
+		Value value;
+		KeyValuePair(const Key& k, const Value& val) : key(k), value(val) {}
+	};
+	Vector<List<KeyValuePair>> table;
+	Hash hasher;
+	int bucket_count;
+
+public:
+	unordered_map(int initial_buckets = 16) : hasher(), bucket_count(initial_buckets) {
+		for (int i = 0; i < bucket_count; ++i) {
+			table.push_back(List<KeyValuePair>());
+		}
+	}
+	bool contains(const Key& key) const {
+		int index = hasher(key) % bucket_count;
+		for (const auto& pair : table.at(index)) {
+			if (pair.key == key) {
+				return true;
+			}
+		}
+		return false;
+	}
+	void reserve(int capacity) {
+		if (capacity <= bucket_count) return;
+
+		auto old_table = table;
+		int old_bucket_count = bucket_count;
+
+		bucket_count = capacity;
+		table.clear();
+		for (int i = 0; i < bucket_count; ++i) {
+			table.push_back(List<KeyValuePair>());
+		}
+
+		for (int i = 0; i < old_bucket_count; ++i) {
+			for (auto& pair : old_table.at(i)) {
+				int new_index = hasher(pair.key) % bucket_count;
+				table.at(new_index).push_back(KeyValuePair(pair.key, pair.value));
+			}
+		}
+	}
+	void erase(const Key& key) {
+		int index = hasher(key) % bucket_count;
+		auto& bucket = table.at(index);
+		for (int i = 0; i < bucket.length(); ++i) {
+			if (bucket.at(i).key == key) {
+				bucket.remove_at(i);
+				return;
+			}
+		}
+	}
+	void insert(const Key& key, const Value& value) {
+		int index = hasher(key) % bucket_count;
+		for (auto& pair : table.at(index)) {
+			if (pair.key == key) {
+				pair.value = value;
+				return;
+			}
+		}
+		table.at(index).push_back(KeyValuePair(key, value));
+	}
+
+	int size() const {
+		int count = 0;
+		for (int i = 0; i < bucket_count; ++i) {
+			count += table.at(i).length();
+		}
+		return count;
+	}
+
+	Value& operator[](const Key& key) {
+		int index = hasher(key) % bucket_count;
+		for (auto& pair : table.at(index)) {
+			if (pair.key == key) {
+				return pair.value;
+			}
+		}
+		table.at(index).push_back(KeyValuePair(key, Value()));
+		return table.at(index).back().value;
+	}
+
+	const Value& at(const Key& key) const {
+		int index = hasher(key) % bucket_count;
+		for (const auto& pair : table.at(index)) {
+			if (pair.key == key) {
+				return pair.value;
+			}
+		}
+		throw out_of_range("Key not found");
+	}
+};
+template<typename type>
+class AVLTree {
+	struct Node {
+		Node* left;
+		Node* right;
+		type data;
+		int height;
+		Node(type value) :data(value), left(nullptr), right(nullptr), height(1) {}
+	};
+	Node* root;
+	void rotateRight(Node*& node) {
+		auto left = node->left;
+		auto leftRight = left->right;
+
+		left->right = node;
+		node->left = leftRight;
+
+		updateHS(left);
+		updateHS(node);
+
+		node = left;
+	}
+	void rotateLeft(Node*& node) {
+		auto right = node->right;
+		auto rightLeft = right->left;
+		right->left = node;
+		node->right = rightLeft;
+		updateHS(right);
+		updateHS(node);
+		node = right;
+	}
+	int height(Node* node) const {
+		return node ? node->height : 0;
+	}
+	void updateHS(Node* node) {
+		if (node) {
+			node->height = 1 + max(height(node->left), height(node->right));
+		}
+	}
+	int balanceFactor(const Node* const node) const {
+		return (height(node->left) - height(node->right));
+	}
+	void balance(Node*& node) {
+		updateHS(node);
+
+		if (balanceFactor(node) > 1) {
+			if (balanceFactor(node->left) < 0)
+				rotateLeft(node->left);
+			rotateRight(node);
+		}
+		else if (balanceFactor(node) < -1) {
+			if (balanceFactor(node->right) > 0)
+				rotateRight(node->right);
+			rotateLeft(node);
+		}
+	}
+	void inorder(Node* node, Vector<type>& ordered) {
+		if (node) {
+			inorder(node->left, ordered);
+			ordered.push_back(node->data);
+			inorder(node->right, ordered);
+		}
+	}
+	void insert(Node*& Root, const type& value) {
+		if (not Root) {
+			Root = new Node(value);
+			return;
+		}
+		if (value < Root->data) {
+			insert(Root->left, value);
+		}
+		else {
+			insert(Root->right, value);
+		}
+		balance(Root);
+	}
+	void chop(Node*& Root) {
+		if (Root) {
+			chop(Root->left);
+			chop(Root->right);
+			delete Root;
+			Root = nullptr;
+		}
+	}
+	void deleteByValue(const type& value, Node*& Root) {
+		if (not Root) return;
+
+		if (value < Root->data) {
+			deleteByValue(value, Root->left);
+			balance(Root);
+		}
+		else if (value > Root->data) {
+			deleteByValue(value, Root->right);
+			balance(Root);
+		}
+		else {
+			if (not Root->left and not Root->right) {
+				delete Root;
+				Root = nullptr;
+			}
+			else if (not Root->left) {
+				Node* temp = Root;
+				Root = Root->right;
+				delete temp;
+			}
+			else if (not Root->right) {
+				Node* temp = Root;
+				Root = Root->left;
+				delete temp;
+			}
+			else {
+				Node* successor = Root->right;
+				while (successor->left) {
+					successor = successor->left;
+				}
+				Root->data = successor->data;
+				deleteByValue(successor->data, Root->right);
+			}
+			if (Root) balance(Root);
+		}
+	}
+	type& search(const type& value, Node* Root) {
+		if (not Root) throw runtime_error("Value not found in AVL Tree");
+		if (value < Root->data) {
+			return search(value, Root->left);
+		}
+		else if (value > Root->data) {
+			return search(value, Root->right);
+		}
+		else {
+			return Root->data;
+		}
+	}
+public:
+	AVLTree() :root(nullptr) {}
+	~AVLTree() {
+		chop(root);
+	}
+	void insert(const type& value) {
+		insert(root, value);
+	}
+	Vector<type> inorder() {
+		Vector<type> ordered;
+		inorder(root, ordered);
+		return ordered;
+	}
+	void deleteByValue(const type& value) {
+		deleteByValue(value, root);
+	}
+	type& search(const type& value) {
+		return search(value, root);
+	}
+
+};
